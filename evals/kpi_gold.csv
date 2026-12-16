@@ -1,0 +1,26 @@
+company,kpi,value_crore,basis,page,note
+Bajaj Auto,revenue,50994.55,consolidated,234,Revenue from operations
+Bajaj Auto,pat,7324.73,consolidated,234,Profit for the year
+Bajaj Auto,ebitda,10101,standalone,9,Only standalone EBITDA is reported in the narrative
+Bajaj Auto,capex,813.54,consolidated,239,Purchase of property plant and equipment (cash flow)
+Bajaj Auto,debt,9236.52,consolidated,233,Non-current borrowings 6082.74 + short-term borrowings 3153.78
+Larsen & Toubro,revenue,255734.45,consolidated,592,Revenue from operations
+Larsen & Toubro,pat,15037,consolidated,39,PAT attributable to owners
+Larsen & Toubro,ebitda,26435,consolidated,38,Reported as operating profit (EBITDA margin 10.3%)
+Larsen & Toubro,capex,4418.83,consolidated,596,Purchase of PPE investment property and intangibles (cash flow)
+Larsen & Toubro,debt,129559.34,consolidated,591,Non-current 57503.34 + current 35861.30 + current maturities 36194.70
+Reliance Industries,revenue,1071174,consolidated,4,Revenue as stated in MD&A (financial statements not in this PDF)
+Reliance Industries,pat,81309,consolidated,4,Net profit
+Reliance Industries,ebitda,183422,consolidated,4,EBITDA
+Reliance Industries,capex,131107,consolidated,5,Capital expenditure for the year
+Reliance Industries,debt,347530,consolidated,5,Gross debt as on 31 Mar 2025
+Sun Pharmaceutical,revenue,52578.44,consolidated,226,Rs 525784.4 million
+Sun Pharmaceutical,pat,10929.04,consolidated,226,Profit attributable to owners Rs 109290.4 million
+Sun Pharmaceutical,ebitda,15300,consolidated,8,Rs 153 billion (rounded in narrative)
+Sun Pharmaceutical,capex,2128.58,consolidated,229,Rs 21285.8 million (cash flow)
+Sun Pharmaceutical,debt,1869.63,consolidated,225,Borrowings non-current 25.2 + current 18671.1 million
+Titan Company,revenue,60456,consolidated,368,Revenue from operations
+Titan Company,pat,3337,consolidated,368,Profit for the year
+Titan Company,ebitda,,consolidated,,Group EBITDA not stated; segments report EBIT
+Titan Company,capex,494,consolidated,370,Purchase of PPE intangibles and investment property (cash flow)
+Titan Company,debt,10286,consolidated,367,Borrowings non-current 595 + current 9691 (excludes gold on loan 7810)

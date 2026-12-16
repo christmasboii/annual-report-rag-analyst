@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.cache/
+data/pdfs/
+data/index/chunks.parquet
+.streamlit/secrets.toml

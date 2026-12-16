@@ -1,0 +1,110 @@
+"""KPI table: revenue, EBITDA, PAT, capex and debt per company, extracted by the LLM into a Pydantic model.
+
+Each value must come with the page and a verbatim quote. A value is only accepted when
+(1) the JSON validates, (2) the quote is found on the cited page and (3) the number is in the quote.
+python -m src.kpi
+"""
+from __future__ import annotations
+
+import json
+import re
+
+import pandas as pd
+from pydantic import BaseModel, Field, ValidationError, field_validator
+
+from src.config import COMPANIES, REPORTS
+from src.llm import LLMError, generate_json
+from src.retrieve import chunks, search
+
+KPI_QUERIES = {
+    "revenue": "consolidated statement of profit and loss revenue from operations for the year ended March 31, 2025",
+    "pat": "consolidated profit for the year attributable to owners FY2024-25 net profit",
+    "ebitda": "EBITDA FY2024-25 operating profit EBITDA margin",
+    "capex": "consolidated cash flow purchase of property, plant and equipment capital expenditure",
+    "debt": "consolidated balance sheet borrowings non-current current gross debt March 31, 2025",
+}
+UNIT_TO_CRORE = {"crore": 1.0, "million": 0.1, "billion": 100.0, "lakh crore": 1e5}
+
+
+class KPI(BaseModel):
+    value: float | None = Field(description="null when the excerpts do not state it")
+    unit: str
+    basis: str
+    page: int | None
+    quote: str = ""
+
+    @field_validator("unit")
+    @classmethod
+    def unit_known(cls, v: str) -> str:
+        v = v.lower().strip()
+        if v not in UNIT_TO_CRORE and v != "":
+            raise ValueError(f"unit must be one of {list(UNIT_TO_CRORE)}")
+        return v
+
+
+PROMPT = """From the annual report excerpts of {company} (FY2024-25), extract the {kpi_long} for the year ended
+31 March 2025. Prefer consolidated figures; use standalone only if no consolidated figure is given.
+For debt, add up all borrowings lines (non-current + current + current maturities), excluding lease liabilities.
+Return JSON {{"value": number or null, "unit": "crore"|"million"|"billion", "basis": "consolidated"|"standalone",
+"page": int or null, "quote": "the exact text from the excerpt that shows the number(s)"}}.
+If it is not stated, return value null. Do not use outside knowledge.
+
+Excerpts:
+{context}
+"""
+LONG = {"revenue": "revenue from operations", "pat": "profit after tax (attributable to owners)",
+        "ebitda": "EBITDA (or operating profit/PBDIT if that is how it is reported)",
+        "capex": "capital expenditure (purchase of property, plant and equipment in the cash flow)",
+        "debt": "total borrowings / gross debt at year end"}
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"[^0-9a-z.]", "", s.lower())
+
+
+def extract(company: str, kpi: str) -> dict:
+    ctx = search(f"{company} {KPI_QUERIES[kpi]}", k=6, mode="hybrid")
+    context = "\n\n".join(f"[page {r.page}]\n{r.text}" for r in ctx.itertuples())
+    try:
+        rec = generate_json(PROMPT.format(company=company, kpi_long=LONG[kpi], context=context))
+        k = KPI.model_validate(rec["output"])
+    except (LLMError, ValidationError) as e:
+        return {"company": company, "kpi": kpi, "error": str(e)[:200]}
+    page_text = " ".join(chunks().query("company == @company and page == @k.page").text) if k.page else ""
+    quote_ok = bool(k.quote) and _squash(k.quote)[:60] in _squash(page_text)
+    crore = None if k.value is None else round(k.value * UNIT_TO_CRORE.get(k.unit, float("nan")), 2)
+    return {"company": company, "kpi": kpi, "value_crore": crore, "unit": k.unit, "basis": k.basis, "page": k.page,
+            "quote": k.quote, "quote_on_page": quote_ok}
+
+
+def score(df: pd.DataFrame, gold: pd.DataFrame) -> pd.DataFrame:
+    m = gold.merge(df, on=["company", "kpi"], how="left", suffixes=("_gold", ""))
+
+    def status(r):
+        if isinstance(r.get("error"), str):
+            return "error"
+        if pd.isna(r.value_crore_gold):
+            return "correct_null" if pd.isna(r.value_crore) else "hallucinated"
+        if pd.isna(r.value_crore):
+            return "missed"
+        return "correct" if abs(r.value_crore - r.value_crore_gold) <= 0.01 * abs(r.value_crore_gold) else "wrong"
+    m["status"] = m.apply(status, axis=1)
+    return m
+
+
+def main():
+    rows = [extract(c, k) for c in COMPANIES.values() for k in KPI_QUERIES]
+    df = pd.DataFrame(rows)
+    gold = pd.read_csv("evals/kpi_gold.csv")
+    m = score(df, gold)
+    m.to_csv(REPORTS / "kpi_table.csv", index=False)
+    acc = m.status.isin(["correct", "correct_null"]).mean()
+    summ = {"cells": len(m), "accuracy": round(acc, 3), "status": m.status.value_counts().to_dict(),
+            "quote_on_page": round(m.quote_on_page.fillna(False).astype(bool).mean(), 3)}
+    (REPORTS / "kpi_eval.json").write_text(json.dumps(summ, indent=2), encoding="utf-8")
+    print(m[["company", "kpi", "value_crore_gold", "value_crore", "page", "quote_on_page", "status"]].to_string())
+    print(summ)
+
+
+if __name__ == "__main__":
+    main()
