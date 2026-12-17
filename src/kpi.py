@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 
 import pandas as pd
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from src.config import COMPANIES, REPORTS
+from src.config import COMPANIES, GEMINI_MODEL, REPORTS
 from src.llm import LLMError, generate_json
 from src.retrieve import chunks, search
 
@@ -62,12 +63,40 @@ def _squash(s: str) -> str:
     return re.sub(r"[^0-9a-z.]", "", s.lower())
 
 
+REPAIR = "\nYour previous reply was a list. Return exactly ONE JSON object for the single best figure."
+STATS = {"schema_repairs": 0}
+
+
+@lru_cache(maxsize=1)
+def _consolidated_pages() -> set[tuple[str, int]]:
+    """Pages of the consolidated financial statements (their headers say "Consolidated ...")."""
+    c = chunks()
+    hit = c.text.str.contains(r"Consolidated (?:Balance Sheet|Statement of Profit|Statement of Cash Flows?|Cash Flow)",
+                              case=False, regex=True)
+    return set(zip(c.company[hit], c.page[hit]))
+
+
+def kpi_context(company: str, kpi: str, k: int = 6) -> pd.DataFrame:
+    """Hybrid search, then move chunks from consolidated statement pages to the front.
+    Without this the standalone statements (same line items, smaller numbers) were picked 3 times in 25."""
+    cand = search(f"{company} {KPI_QUERIES[kpi]}", k=3 * k, mode="hybrid")
+    if kpi == "ebitda":                      # EBITDA is reported in the narrative, not the statements
+        return cand.head(k)
+    cons = _consolidated_pages()
+    first = cand[[(r.company, r.page) in cons for r in cand.itertuples()]]
+    return pd.concat([first, cand.drop(first.index)]).head(k)
+
+
 def extract(company: str, kpi: str) -> dict:
-    ctx = search(f"{company} {KPI_QUERIES[kpi]}", k=6, mode="hybrid")
+    ctx = kpi_context(company, kpi)
     context = "\n\n".join(f"[page {r.page}]\n{r.text}" for r in ctx.itertuples())
+    prompt = PROMPT.format(company=company, kpi_long=LONG[kpi], context=context)
     try:
-        rec = generate_json(PROMPT.format(company=company, kpi_long=LONG[kpi], context=context))
-        k = KPI.model_validate(rec["output"])
+        out = generate_json(prompt)["output"]
+        if isinstance(out, list):            # schema slip: several candidates instead of one object
+            STATS["schema_repairs"] += 1
+            out = generate_json(prompt + REPAIR)["output"]
+        k = KPI.model_validate(out)
     except (LLMError, ValidationError) as e:
         return {"company": company, "kpi": kpi, "error": str(e)[:200]}
     page_text = " ".join(chunks().query("company == @company and page == @k.page").text) if k.page else ""
@@ -97,11 +126,12 @@ def main():
     df = pd.DataFrame(rows)
     gold = pd.read_csv("evals/kpi_gold.csv")
     m = score(df, gold)
-    m.to_csv(REPORTS / "kpi_table.csv", index=False)
+    m.to_csv(REPORTS / f"kpi_table_{GEMINI_MODEL}.csv", index=False)
     acc = m.status.isin(["correct", "correct_null"]).mean()
-    summ = {"cells": len(m), "accuracy": round(acc, 3), "status": m.status.value_counts().to_dict(),
-            "quote_on_page": round(m.quote_on_page.fillna(False).astype(bool).mean(), 3)}
-    (REPORTS / "kpi_eval.json").write_text(json.dumps(summ, indent=2), encoding="utf-8")
+    summ = {"model": GEMINI_MODEL, "cells": len(m), "schema_repairs": STATS["schema_repairs"],
+            "accuracy": round(float(acc), 3), "status": m.status.value_counts().to_dict(),
+            "quote_on_page": round(float(m.quote_on_page.astype("boolean").fillna(False).mean()), 3)}
+    (REPORTS / f"kpi_eval_{GEMINI_MODEL}.json").write_text(json.dumps(summ, indent=2), encoding="utf-8")
     print(m[["company", "kpi", "value_crore_gold", "value_crore", "page", "quote_on_page", "status"]].to_string())
     print(summ)
 

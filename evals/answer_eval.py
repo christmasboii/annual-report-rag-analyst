@@ -9,7 +9,7 @@ import re
 import pandas as pd
 
 from src.answer import answer
-from src.config import REPORTS
+from src.config import GEMINI_MODEL, REPORTS
 
 QFILE = "evals/questions.jsonl"
 
@@ -29,7 +29,7 @@ def score(q, r):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", default="hybrid")
-    ap.add_argument("--out", default=str(REPORTS / "answer_eval_rows.jsonl"))
+    ap.add_argument("--out", default=str(REPORTS / f"answer_eval_rows_{GEMINI_MODEL}.jsonl"))
     a = ap.parse_args()
     qs = [json.loads(line) for line in open(QFILE, encoding="utf-8")]
     rows = []
@@ -59,7 +59,7 @@ def main():
         "mean_in_tokens": round(ok.in_tokens.mean()), "mean_out_tokens": round(ok.out_tokens.mean()),
         "models": ok.model.value_counts().to_dict(),
     }
-    (REPORTS / f"answer_eval_{a.mode}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (REPORTS / f"answer_eval_{a.mode}_{GEMINI_MODEL}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
 
 

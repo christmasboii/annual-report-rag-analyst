@@ -21,6 +21,16 @@ for k in ("GEMINI_API_KEY", "GEMINI_MODEL"):
 st.set_page_config(page_title="Annual Report Analyst", page_icon="📑", layout="wide")
 REPORTS = ROOT / "reports"
 LIVE = bool(os.getenv("GEMINI_API_KEY"))
+# recorded results: prefer the Gemini run, fall back to the open Gemma run
+RESULT_MODELS = ["gemini-3.5-flash-lite", "gemma-4-31b-it"]
+
+
+def result_file(pattern: str):
+    for m in RESULT_MODELS:
+        p = REPORTS / pattern.format(m=m)
+        if p.exists():
+            return p
+    return None
 
 
 FIRST_RUN = "First start: downloading the annual reports from the company websites and indexing them (about a minute)..."
@@ -34,15 +44,15 @@ def index_status():
 
 @st.cache_data
 def recorded():
-    p = REPORTS / "answer_eval_rows.jsonl"
-    if not p.exists():
+    p = result_file("answer_eval_rows_{m}.jsonl")
+    if p is None:
         return pd.DataFrame()
     return pd.DataFrame([json.loads(line) for line in open(p, encoding="utf-8")])
 
 
-def read_json(name):
-    p = REPORTS / name
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+def read_json(pattern):
+    p = result_file(pattern)
+    return json.loads(p.read_text(encoding="utf-8")) if p is not None else None
 
 
 st.title("📑 Annual Report Analyst")
@@ -107,20 +117,20 @@ with tabs[1]:
                 st.write(r.text)
 
 with tabs[2]:
-    p = REPORTS / "kpi_table.csv"
-    if p.exists():
+    p = result_file("kpi_table_{m}.csv")
+    if p is not None:
         k = pd.read_csv(p)
         st.markdown("Extracted by the LLM into a Pydantic schema, each with its page and quote, then checked against "
                     "a hand-verified table. **Rs crore.** Sun Pharma reports in Rs million, converted here.")
         piv = k.pivot(index="company", columns="kpi", values="value_crore")[["revenue", "ebitda", "pat", "capex", "debt"]]
-        st.dataframe(piv.style.format("{:,.0f}", na_rep="not stated"), use_container_width=True)
+        st.dataframe(piv.style.format("{:,.0f}", na_rep="not stated"), width="stretch")
         show = k[["company", "kpi", "value_crore_gold", "value_crore", "basis", "page", "quote_on_page", "status"]]
-        st.dataframe(show, use_container_width=True, hide_index=True)
+        st.dataframe(show, width="stretch", hide_index=True)
         m = k.dropna(subset=["value_crore"]).pivot(index="company", columns="kpi", values="value_crore")
         if {"pat", "revenue"} <= set(m.columns):
             m["PAT margin %"] = 100 * m.pat / m.revenue
             st.plotly_chart(px.bar(m.reset_index(), x="company", y="PAT margin %", title="PAT margin, FY2024-25"),
-                            use_container_width=True)
+                            width="stretch")
     else:
         st.write("KPI table not built yet (`python -m src.kpi`).")
 
@@ -129,25 +139,29 @@ with tabs[3]:
     st.caption("62 answerable questions. A hit means a retrieved passage from the right company "
                "contains the gold figure or name.")
     frames = []
-    for tag in ("main", "bge_reranker"):
+    labels = {"main": "", "bge_reranker": " (bge reranker)", "bigrams": " + phrase BM25 (final)"}
+    for tag, suffix in labels.items():
         p = REPORTS / f"retrieval_eval_{tag}.csv"
         if p.exists():
             d = pd.read_csv(p)
-            if tag == "bge_reranker":
-                d["mode"] = d["mode"] + " (bge reranker)"
+            if tag == "bigrams":
+                d = d[d["mode"] == "hybrid"]
+            d["mode"] = d["mode"] + suffix
             frames.append(d)
     if frames:
-        st.dataframe(pd.concat(frames), use_container_width=True, hide_index=True)
-    s = read_json("answer_eval_hybrid.json")
+        st.dataframe(pd.concat(frames).drop(columns=["n"], errors="ignore"), width="stretch", hide_index=True)
+    s = read_json("answer_eval_hybrid_{m}.json")
     if s:
         st.subheader("Answers")
         c = st.columns(4)
-        c[0].metric("Answer accuracy", f"{s['answer_accuracy']:.0%}")
-        c[1].metric("Unanswerable refused", f"{s['unanswerable_refused']:.0%}")
+        c[0].metric("Correct (answerable)", f"{s['answer_accuracy']:.0%}")
+        c[1].metric("Correct when it answers", f"{s['accuracy_when_answered']:.0%}")
+        st.caption(f"Unanswerable questions refused: {s['unanswerable_refused']:.0%} · "
+                   f"false refusals: {s['false_refusal_rate']:.0%}")
         c[2].metric("Numbers grounded on cited pages", f"{s['numbers_grounded']:.0%}")
         c[3].metric("Citations valid", f"{s['citations_valid']:.0%}")
         st.json(s, expanded=False)
-    k = read_json("kpi_eval.json")
+    k = read_json("kpi_eval_{m}.json")
     if k:
         st.subheader("KPI extraction")
         st.json(k)

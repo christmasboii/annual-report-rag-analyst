@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import re
 
+import pandas as pd
 from pydantic import BaseModel, Field, ValidationError
 
 from src.llm import LLMError, generate_json
-from src.retrieve import search
+from src.retrieve import company_filter, search
 
 REFUSAL = "NOT_IN_REPORT"
 
@@ -45,6 +46,7 @@ Excerpts:
 """
 
 NUM = re.compile(r"\d[\d,]*\.?\d*")
+PAGE_REF = re.compile(r"\b(?:pages?|pp?\.)\s*\d+(?:\s*(?:,|and|&|-)\s*\d+)*", re.I)
 
 
 def _norm_num(s: str) -> str:
@@ -57,14 +59,26 @@ def grounding(ans: Answer, ctx) -> dict:
     bad_cites = [c for c in cited if c not in pages]
     cited_text = " ".join(r.text for r in ctx.itertuples() if (r.company, int(r.page)) in cited)
     cited_nums = {_norm_num(n) for n in NUM.findall(cited_text)}
-    nums = [n for n in NUM.findall(ans.answer) if len(_norm_num(n)) >= 2 and not re.fullmatch(r"20\d\d", n)]
+    text = PAGE_REF.sub(" ", ans.answer)  # "(page 38)" is a citation, not a figure to verify
+    nums = [n for n in NUM.findall(text) if len(_norm_num(n)) >= 2 and not re.fullmatch(r"20\d\d", n)]
     ungrounded = [n for n in nums if _norm_num(n) not in cited_nums]
     return {"citations_valid": not bad_cites, "numbers_grounded": not ungrounded,
             "ungrounded_numbers": ungrounded, "bad_citations": [list(c) for c in bad_cites]}
 
 
+def retrieve_context(question: str, k: int = 6, mode: str = "hybrid") -> pd.DataFrame:
+    """One company named: search within it. Several named: search each and take an equal share,
+    so a comparison question sees evidence for every company instead of the best-matching one only."""
+    comps = company_filter(question) or []
+    if len(comps) < 2:
+        return search(question, k=k, mode=mode)
+    per = max(2, k // len(comps) + 1)
+    parts = [search(question, k=per, mode=mode, companies=[c]) for c in comps]
+    return pd.concat(parts)
+
+
 def answer(question: str, k: int = 6, mode: str = "hybrid", model: str | None = None) -> dict:
-    ctx = search(question, k=k, mode=mode)
+    ctx = retrieve_context(question, k=k, mode=mode)
     context = "\n\n".join(f"[{i + 1}] {r.company}, page {r.page}:\n{r.text}" for i, r in enumerate(ctx.itertuples()))
     prompt = PROMPT.format(refusal=REFUSAL, question=question, context=context)
     out = {"question": question, "retrieved": [(r.company, int(r.page)) for r in ctx.itertuples()]}

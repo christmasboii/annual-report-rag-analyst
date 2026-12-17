@@ -1,0 +1,6 @@
+mode,hit@1,hit@5,hit@10,MRR@10,median_ms,n,reranker
+bm25,0.452,0.677,0.79,0.556,17.683,62,
+dense,0.403,0.742,0.79,0.534,28.654,62,
+hybrid,0.516,0.758,0.903,0.616,49.294,62,
+hybrid_rerank,0.5,0.742,0.887,0.599,2753.305,62,cross-encoder/ms-marco-MiniLM-L-6-v2
+hybrid_rerank_nofilter,0.484,0.694,0.871,0.574,2808.517,62,cross-encoder/ms-marco-MiniLM-L-6-v2

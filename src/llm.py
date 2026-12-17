@@ -22,7 +22,10 @@ def _client():
     from google import genai
     if not GEMINI_API_KEY:
         raise LLMError("GEMINI_API_KEY is not set")
-    return genai.Client(api_key=GEMINI_API_KEY)
+    from google.genai import types
+    # a hung HTTP call must not stall a long eval: time out and retry instead
+    timeout_ms = int(os.getenv("LLM_TIMEOUT_MS", "240000"))
+    return genai.Client(api_key=GEMINI_API_KEY, http_options=types.HttpOptions(timeout=timeout_ms))
 
 
 def generate_json(prompt: str, model: str | None = None, retries: int = 4) -> dict:

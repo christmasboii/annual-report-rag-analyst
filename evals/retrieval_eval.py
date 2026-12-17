@@ -59,14 +59,16 @@ def run(modes=("bm25", "dense", "hybrid", "hybrid_rerank"), k=5, pool=40, tag="m
                                                "hit@10": ("hit@10", "mean"), "MRR@10": ("rr", "mean"),
                                                "median_ms": ("ms", "median"), "n": ("id", "size")}).round(3)
     REPORTS.mkdir(exist_ok=True)
-    summ["reranker"] = RERANK_MODEL if "rerank" in "".join(modes) else ""
+    summ["reranker"] = [RERANK_MODEL if "rerank" in m else "" for m in summ.index]
     df.to_csv(REPORTS / f"retrieval_eval_rows_{tag}.csv", index=False)
     summ.to_csv(REPORTS / f"retrieval_eval_{tag}.csv")
     return summ
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "bge":  # stronger reranker, smaller pool (CPU cost)
+    if len(sys.argv) > 1 and sys.argv[1] == "fast":  # no reranker: quick before/after checks
+        print(run(modes=("bm25", "dense", "hybrid"), tag=sys.argv[2]))
+    elif len(sys.argv) > 1 and sys.argv[1] == "bge":  # stronger reranker, smaller pool (CPU cost)
         print(run(modes=("hybrid_rerank",), pool=20, tag="bge_reranker"))
     else:
         print("questions with no evidence chunk in corpus:", check_gold())

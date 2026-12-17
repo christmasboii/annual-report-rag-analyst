@@ -4,6 +4,7 @@ Build the dense index once: python -m src.retrieve
 """
 from __future__ import annotations
 
+import os
 import re
 from functools import lru_cache
 
@@ -18,8 +19,15 @@ STOP = set("the of and to in a for on is by with as at from that this be are or 
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bge convention for queries
 
 
+BIGRAMS = os.getenv("BM25_BIGRAMS", "1") == "1"
+
+
 def tokenize(t: str) -> list[str]:
-    return [w for w in TOKEN.findall(t.lower()) if w not in STOP]
+    """Unigrams plus adjacent-word bigrams, so phrases like 'net debt' or 'other income' score as phrases."""
+    words = [w for w in TOKEN.findall(t.lower()) if w not in STOP]
+    if not BIGRAMS:
+        return words
+    return words + [f"{a}_{b}" for a, b in zip(words, words[1:])]
 
 
 @lru_cache(maxsize=1)
@@ -66,11 +74,12 @@ def company_filter(question: str) -> list[str] | None:
     return hits or None
 
 
-def search(question: str, k: int = 5, mode: str = "hybrid_rerank", pool: int = 40, use_filter: bool = True) -> pd.DataFrame:
+def search(question: str, k: int = 5, mode: str = "hybrid_rerank", pool: int = 40, use_filter: bool = True,
+           companies: list[str] | None = None) -> pd.DataFrame:
     """mode: bm25 | dense | hybrid | hybrid_rerank"""
     df = chunks()
     mask = np.ones(len(df), bool)
-    comp = company_filter(question) if use_filter else None
+    comp = companies or (company_filter(question) if use_filter else None)
     if comp:
         mask = df.company.isin(comp).to_numpy()
     ranks = {}
