@@ -1,0 +1,36 @@
+company,kpi,value_crore_gold,basis_gold,page_gold,note,error,value_crore,unit,basis,page,quote,quote_on_page,status
+Bajaj Auto,revenue,50994.55,consolidated,234.0,Revenue from operations,"1 validation error for KPI
+  Input should be a valid dictionary or instance of KPI [type=model_type, input_value=[{'value': 50994.55, 'uni...': None, 'quote': None}], input_type=list]
+    For further ",,,,,,,error
+Bajaj Auto,pat,7324.73,consolidated,234.0,Profit for the year,,7324.73,crore,consolidated,235.0,"Profit attributable to: Owners of the Company 7,324.73",True,correct
+Bajaj Auto,ebitda,10101.0,standalone,9.0,Only standalone EBITDA is reported in the narrative,"1 validation error for KPI
+  Input should be a valid dictionary or instance of KPI [type=model_type, input_value=[{'value': 10101, 'unit':...': None, 'quote': None}], input_type=list]
+    For further ",,,,,,,error
+Bajaj Auto,capex,813.54,consolidated,239.0,Purchase of property plant and equipment (cash flow),,813.54,crore,consolidated,239.0,"Purchase of property, plant and equipment (including advances) (813.54)",True,correct
+Bajaj Auto,debt,9236.52,consolidated,233.0,Non-current borrowings 6082.74 + short-term borrowings 3153.78,,9236.52,crore,consolidated,233.0,"Non-current liabilities Financial liabilities Borrowings 15 6,082.74 ... Current liabilities Financial liabilities Short-term Borrowings 15 3,153.78",True,correct
+Larsen & Toubro,revenue,255734.45,consolidated,592.0,Revenue from operations,,255734.45,crore,consolidated,592.0,Revenue from operations 34 255734.45 221112.91,True,correct
+Larsen & Toubro,pat,15037.0,consolidated,39.0,PAT attributable to owners,,15037.11,crore,consolidated,656.0,Profit for the year attributable to Owners of the Company 15037.11,True,correct
+Larsen & Toubro,ebitda,26435.0,consolidated,38.0,Reported as operating profit (EBITDA margin 10.3%),"1 validation error for KPI
+  Input should be a valid dictionary or instance of KPI [type=model_type, input_value=[{'value': 26435, 'unit':...': None, 'quote': None}], input_type=list]
+    For further ",,,,,,,error
+Larsen & Toubro,capex,4418.83,consolidated,596.0,Purchase of PPE investment property and intangibles (cash flow),,4418.83,crore,consolidated,596.0,"Purchase of property, plant and equipment, investment property and intangible assets (4418.83) (4516.53)",True,correct
+Larsen & Toubro,debt,129559.34,consolidated,591.0,Non-current 57503.34 + current 35861.30 + current maturities 36194.70,,129559.34,crore,consolidated,591.0,Borrowings 22 57503.34... Borrowings 26 35861.30 Current maturities of long term borrowings 27 36194.70,False,correct
+Reliance Industries,revenue,980136.0,consolidated,100.0,"Revenue from operations, consolidated P&L (gross revenue 10,71,174 less GST recovered 91,038)",,980136.0,crore,consolidated,100.0,"Revenue from Operations 25 9,80,136 9,14,472",True,correct
+Reliance Industries,pat,69648.0,consolidated,100.0,"Profit attributable to owners (profit for the year incl. NCI: 81,309)",,69648.0,crore,consolidated,100.0,"Net Profit Attributable to: a) Owners of the Company 69,648",True,correct
+Reliance Industries,ebitda,183422.0,consolidated,5.0,EBITDA as stated in MD&A,"1 validation error for KPI
+  Input should be a valid dictionary or instance of KPI [type=model_type, input_value=[{'value': 166904, 'unit'...': None, 'quote': None}], input_type=list]
+    For further ",,,,,,,error
+Reliance Industries,capex,139967.0,consolidated,102.0,"Expenditure for PPE, spectrum and other intangibles (cash flow); MD&A states capex of 1,31,107",,139967.0,crore,consolidated,102.0,"Expenditure for Property, Plant and Equipment, Spectrum and Other Intangible Assets (1,39,967)",True,correct
+Reliance Industries,debt,347530.0,consolidated,99.0,"Borrowings non-current 2,36,899 + current 1,10,631 (equals gross debt in MD&A)",,198813.0,crore,standalone,57.0,"Non-Current Liabilities Financial Liabilities Borrowings 15 1,72,025 ... Current Liabilities Financial Liabilities Borrowings 20 26,788",False,wrong
+Sun Pharmaceutical,revenue,52578.44,consolidated,226.0,Rs 525784.4 million,,52578.44,million,consolidated,226.0,"(I) Revenue from operations 30 525,784.4 484,968.5",True,correct
+Sun Pharmaceutical,pat,10929.04,consolidated,226.0,Profit attributable to owners Rs 109290.4 million,,10929.04,million,consolidated,226.0,"(XIV) Profit for the year attributable to owners of the parent company (XII-XIII) 109,290.4",True,correct
+Sun Pharmaceutical,ebitda,15300.0,consolidated,8.0,Rs 153 billion (rounded in narrative),"1 validation error for KPI
+  Input should be a valid dictionary or instance of KPI [type=model_type, input_value=[{'value': 153, 'unit': '...': None, 'quote': None}], input_type=list]
+    For further ",,,,,,,error
+Sun Pharmaceutical,capex,2128.58,consolidated,229.0,Rs 21285.8 million (cash flow),,710.51,million,standalone,153.0,"Payments for purchase of property, plant and equipment (including capital work-in-progress, other intangible assets and intangible assets under development) (7,105.1) (7,492.4)",True,wrong
+Sun Pharmaceutical,debt,1869.63,consolidated,225.0,Borrowings non-current 25.2 + current 18671.1 million,,1869.63,million,consolidated,225.0,"Non-current liabilities (a) Financial liabilities (i) Borrowings 21 25.2 ... Current liabilities (a) Financial liabilities (i) Borrowings 25 18,671.1",False,correct
+Titan Company,revenue,60456.0,consolidated,368.0,Revenue from operations,,60456.0,crore,consolidated,368.0,"I. Revenue from operations 20 60,456 51,084",True,correct
+Titan Company,pat,3337.0,consolidated,368.0,Profit for the year,,3337.0,crore,consolidated,122.0,"Profit for the year 3,335 3,544 3,337 3,496 Attributable to - Shareholders of the Company 3,335 3,544 3,337 3,496",True,correct
+Titan Company,ebitda,,consolidated,,Group EBITDA not stated; segments report EBIT,,5774.0,crore,consolidated,370.0,"Operating profit before working capital changes 5,774",True,hallucinated
+Titan Company,capex,494.0,consolidated,370.0,Purchase of PPE intangibles and investment property (cash flow),,382.0,crore,standalone,279.0,"Purchase of property, plant and equipment, intangible assets and investment property (382) (529)",True,wrong
+Titan Company,debt,10286.0,consolidated,367.0,Borrowings non-current 595 + current 9691 (excludes gold on loan 7810),,10286.0,crore,consolidated,371.0,"Borrowings 14.1 & 17.1 ... Closing balance 10,286",False,correct

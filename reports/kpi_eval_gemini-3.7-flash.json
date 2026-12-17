@@ -1,0 +1,12 @@
+{
+  "model": "gemini-3.7-flash",
+  "cells": 25,
+  "accuracy": 0.8,
+  "status": {
+    "correct": 20,
+    "error": 4,
+    "wrong": 1
+  },
+  "quote_on_page": 0.76,
+  "schema_repairs": 0
+}

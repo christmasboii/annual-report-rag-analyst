@@ -116,25 +116,46 @@ def score(df: pd.DataFrame, gold: pd.DataFrame) -> pd.DataFrame:
             return "correct_null" if pd.isna(r.value_crore) else "hallucinated"
         if pd.isna(r.value_crore):
             return "missed"
-        return "correct" if abs(r.value_crore - r.value_crore_gold) <= 0.01 * abs(r.value_crore_gold) else "wrong"
+        golds = [r.value_crore_gold] + ([r.alt_value_crore] if pd.notna(r.get("alt_value_crore")) else [])
+        return "correct" if any(abs(r.value_crore - v) <= 0.01 * abs(v) for v in golds) else "wrong"
     m["status"] = m.apply(status, axis=1)
     return m
 
 
-def main():
-    rows = [extract(c, k) for c in COMPANIES.values() for k in KPI_QUERIES]
-    df = pd.DataFrame(rows)
-    gold = pd.read_csv("evals/kpi_gold.csv")
-    m = score(df, gold)
-    m.to_csv(REPORTS / f"kpi_table_{GEMINI_MODEL}.csv", index=False)
+def rescore(model: str) -> dict:
+    """Re-score a saved KPI table against the current gold (no LLM calls)."""
+    t = pd.read_csv(REPORTS / f"kpi_table_{model}.csv")
+    cols = ("company", "kpi", "error", "value_crore", "unit", "basis", "page", "quote", "quote_on_page")
+    keep = [c for c in t.columns if c in cols]
+    return summarize(score(t[keep], pd.read_csv("evals/kpi_gold.csv")), model)
+
+
+def summarize(m: pd.DataFrame, model: str, schema_repairs: int | None = None) -> dict:
+    m.to_csv(REPORTS / f"kpi_table_{model}.csv", index=False)
     acc = m.status.isin(["correct", "correct_null"]).mean()
-    summ = {"model": GEMINI_MODEL, "cells": len(m), "schema_repairs": STATS["schema_repairs"],
-            "accuracy": round(float(acc), 3), "status": m.status.value_counts().to_dict(),
+    summ = {"model": model, "cells": len(m), "accuracy": round(float(acc), 3),
+            "status": m.status.value_counts().to_dict(),
             "quote_on_page": round(float(m.quote_on_page.astype("boolean").fillna(False).mean()), 3)}
-    (REPORTS / f"kpi_eval_{GEMINI_MODEL}.json").write_text(json.dumps(summ, indent=2), encoding="utf-8")
+    if schema_repairs is not None:
+        summ["schema_repairs"] = schema_repairs
+    path = REPORTS / f"kpi_eval_{model}.json"
+    if schema_repairs is None and path.exists():   # rescoring keeps the repair count of the original run
+        summ["schema_repairs"] = json.loads(path.read_text(encoding="utf-8")).get("schema_repairs")
+    path.write_text(json.dumps(summ, indent=2), encoding="utf-8")
     print(m[["company", "kpi", "value_crore_gold", "value_crore", "page", "quote_on_page", "status"]].to_string())
     print(summ)
+    return summ
+
+
+def main():
+    rows = [extract(c, k) for c in COMPANIES.values() for k in KPI_QUERIES]
+    m = score(pd.DataFrame(rows), pd.read_csv("evals/kpi_gold.csv"))
+    summarize(m, GEMINI_MODEL, STATS["schema_repairs"])
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) > 2 and sys.argv[1] == "rescore":
+        rescore(sys.argv[2])
+    else:
+        main()

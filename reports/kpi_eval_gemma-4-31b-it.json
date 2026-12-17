@@ -1,0 +1,13 @@
+{
+  "model": "gemma-4-31b-it",
+  "cells": 25,
+  "accuracy": 0.88,
+  "status": {
+    "correct": 22,
+    "wrong": 1,
+    "error": 1,
+    "hallucinated": 1
+  },
+  "quote_on_page": 0.88,
+  "schema_repairs": 6
+}
