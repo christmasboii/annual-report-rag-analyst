@@ -9,4 +9,4 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install numpy pandas pyarrow rank-bm25 pydantic python-dotenv pytest ruff
       - run: ruff check .
-      - run: pytest -q
+      - run: python -m pytest -q
